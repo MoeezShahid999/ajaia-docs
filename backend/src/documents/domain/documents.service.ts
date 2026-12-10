@@ -45,7 +45,12 @@ export class DocumentsService {
     });
   }
 
-  async updateDocument(id: string, userId: string, title: string): Promise<Document> {
+  async updateDocument(
+    id: string,
+    userId: string,
+    title?: string,
+    content?: any,
+  ): Promise<Document> {
     const document = await this.documentsRepository.findById(id);
 
     if (!document) {
@@ -56,14 +61,25 @@ export class DocumentsService {
       throw new NotFoundException('Document not found');
     }
 
-    const trimmedTitle = title.trim();
-    if (!trimmedTitle) {
-      throw new Error('Title cannot be empty');
+    const updateData: Partial<Document> = {};
+
+    if (title !== undefined) {
+      const trimmedTitle = title.trim();
+      if (!trimmedTitle) {
+        throw new Error('Title cannot be empty');
+      }
+      updateData.title = trimmedTitle;
     }
 
-    const updated = await this.documentsRepository.update(id, {
-      title: trimmedTitle,
-    });
+    if (content !== undefined) {
+      updateData.content = content;
+    }
+
+    if (Object.keys(updateData).length === 0) {
+      return document;
+    }
+
+    const updated = await this.documentsRepository.update(id, updateData);
 
     if (!updated) {
       throw new NotFoundException('Document not found');

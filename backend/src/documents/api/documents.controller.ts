@@ -63,6 +63,7 @@ export class DocumentsController {
       id,
       user.id,
       updateDocumentDto.title,
+      updateDocumentDto.content,
     );
     return DocumentResponseDto.fromEntity(document);
   }

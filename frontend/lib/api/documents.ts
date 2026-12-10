@@ -14,7 +14,8 @@ export interface CreateDocumentRequest {
 }
 
 export interface UpdateDocumentRequest {
-  title: string;
+  title?: string;
+  content?: any;
 }
 
 export const documentsApi = {
