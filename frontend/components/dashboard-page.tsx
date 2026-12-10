@@ -194,16 +194,21 @@ export default function DashboardPage() {
 
     try {
       const newDoc = await documentsApi.importDocument(file, token);
+      
+      // Reset file input before navigation
+      event.target.value = '';
+      setIsImporting(false);
+      
       // Navigate to the new document
       router.push(`/documents/${newDoc.id}`);
     } catch (err: any) {
       const errorMessage = err.message || 'Failed to import document. Please try again.';
       setError(errorMessage);
       console.error('Error importing document:', err);
-      setIsImporting(false);
-    } finally {
-      // Reset file input
+      
+      // Reset file input on error
       event.target.value = '';
+      setIsImporting(false);
     }
   };
 

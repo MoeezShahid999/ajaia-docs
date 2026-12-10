@@ -264,27 +264,34 @@ export class FileConverterService {
 
     switch (tag) {
       case 'h1':
-        return {
+        const h1Content = this.parseInlineContent(content);
+        return h1Content.length > 0 ? {
           type: 'heading',
           attrs: { level: 1 },
-          content: this.parseInlineContent(content),
-        };
+          content: h1Content,
+        } : null;
       case 'h2':
-        return {
+        const h2Content = this.parseInlineContent(content);
+        return h2Content.length > 0 ? {
           type: 'heading',
           attrs: { level: 2 },
-          content: this.parseInlineContent(content),
-        };
+          content: h2Content,
+        } : null;
       case 'h3':
-        return {
+        const h3Content = this.parseInlineContent(content);
+        return h3Content.length > 0 ? {
           type: 'heading',
           attrs: { level: 3 },
-          content: this.parseInlineContent(content),
-        };
+          content: h3Content,
+        } : null;
       case 'p':
-        return {
+        const pContent = this.parseInlineContent(content);
+        return pContent.length > 0 ? {
           type: 'paragraph',
-          content: this.parseInlineContent(content),
+          content: pContent,
+        } : {
+          type: 'paragraph',
+          content: [],
         };
       case 'ul':
         return this.parseList(content, 'bulletList');
@@ -293,10 +300,11 @@ export class FileConverterService {
       default:
         // For unknown tags, treat as paragraph
         if (content && content.trim()) {
-          return {
+          const unknownContent = this.parseInlineContent(content);
+          return unknownContent.length > 0 ? {
             type: 'paragraph',
-            content: this.parseInlineContent(content),
-          };
+            content: unknownContent,
+          } : null;
         }
         return null;
     }
@@ -322,10 +330,11 @@ export class FileConverterService {
       // Add text before the tag
       if (match.index > lastIndex) {
         const textBefore = html.substring(lastIndex, match.index);
-        if (textBefore) {
+        const cleanText = this.stripHtml(textBefore);
+        if (cleanText) { // Only add if not empty
           content.push({
             type: 'text',
-            text: this.stripHtml(textBefore),
+            text: cleanText,
           });
         }
       }
@@ -359,7 +368,7 @@ export class FileConverterService {
     if (lastIndex < html.length) {
       const remaining = html.substring(lastIndex);
       const text = this.stripHtml(remaining);
-      if (text) {
+      if (text) { // Only add if not empty
         content.push({
           type: 'text',
           text,
@@ -367,7 +376,13 @@ export class FileConverterService {
       }
     }
 
-    return content;
+    // Filter out any empty text nodes that might have slipped through
+    return content.filter(node => {
+      if (node.type === 'text') {
+        return node.text && node.text.trim().length > 0;
+      }
+      return true;
+    });
   }
 
   /**
@@ -380,15 +395,20 @@ export class FileConverterService {
 
     while ((match = liRegex.exec(html)) !== null) {
       const content = match[1];
-      items.push({
-        type: 'listItem',
-        content: [
-          {
-            type: 'paragraph',
-            content: this.parseInlineContent(content),
-          },
-        ],
-      });
+      const inlineContent = this.parseInlineContent(content);
+      
+      // Only add list item if it has content
+      if (inlineContent.length > 0) {
+        items.push({
+          type: 'listItem',
+          content: [
+            {
+              type: 'paragraph',
+              content: inlineContent,
+            },
+          ],
+        });
+      }
     }
 
     if (items.length === 0) {

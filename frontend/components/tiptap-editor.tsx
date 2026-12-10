@@ -29,7 +29,7 @@ export default function TipTapEditor({ content, onChange, editable = true }: Tip
         placeholder: 'Start writing your document...',
       }),
     ],
-    content,
+    content: content || undefined, // Use undefined instead of null
     editable,
     onUpdate: ({ editor }) => {
       onChange(editor.getJSON());
@@ -41,19 +41,31 @@ export default function TipTapEditor({ content, onChange, editable = true }: Tip
     editorProps: {
       attributes: {
         class: 'prose prose-zinc dark:prose-invert max-w-none focus:outline-none min-h-[500px] px-12 py-8',
+        style: 'white-space: pre-wrap; word-wrap: break-word;',
       },
     },
   });
 
   // Update editor content when content prop changes (from external source)
   useEffect(() => {
-    if (editor && content && JSON.stringify(editor.getJSON()) !== JSON.stringify(content)) {
-      editor.commands.setContent(content);
+    if (editor && content) {
+      const editorContent = editor.getJSON();
+      const newContent = content;
+      
+      // Deep comparison - only update if actually different
+      if (JSON.stringify(editorContent) !== JSON.stringify(newContent)) {
+        editor.commands.setContent(newContent);
+      } else {
+      }
     }
   }, [content, editor]);
 
   if (!editor) {
-    return null;
+    return (
+      <div className="border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-900 min-h-[500px] flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+      </div>
+    );
   }
 
   return (
