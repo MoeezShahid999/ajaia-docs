@@ -4,7 +4,7 @@ import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
 import Placeholder from '@tiptap/extension-placeholder';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 interface TipTapEditorProps {
   content: any;
@@ -13,6 +13,9 @@ interface TipTapEditorProps {
 }
 
 export default function TipTapEditor({ content, onChange, editable = true }: TipTapEditorProps) {
+  // State to track active formatting for toolbar updates
+  const [, setEditorState] = useState(0);
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -30,6 +33,10 @@ export default function TipTapEditor({ content, onChange, editable = true }: Tip
     editable,
     onUpdate: ({ editor }) => {
       onChange(editor.getJSON());
+    },
+    onSelectionUpdate: () => {
+      // Force re-render when selection changes to update toolbar button states
+      setEditorState(prev => prev + 1);
     },
     editorProps: {
       attributes: {
