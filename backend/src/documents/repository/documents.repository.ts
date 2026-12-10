@@ -10,13 +10,35 @@ export class DocumentsRepository {
     private readonly documentRepository: Repository<Document>,
   ) {}
 
-  // TODO: Implement document data access methods
-  // - findAll(userId: string) - Get all documents for a user
-  // - findById(id: string)
-  // - findByOwner(ownerId: string)
-  // - findSharedWithUser(userId: string)
-  // - create(documentData)
-  // - update(id: string, documentData)
-  // - updateContent(id: string, content: any)
-  // - delete(id: string)
+  async findByOwner(ownerId: string): Promise<Document[]> {
+    return this.documentRepository.find({
+      where: { owner_id: ownerId },
+      order: { updated_at: 'DESC' },
+    });
+  }
+
+  async findById(id: string): Promise<Document | null> {
+    return this.documentRepository.findOne({ where: { id } });
+  }
+
+  async findByIdAndOwner(id: string, ownerId: string): Promise<Document | null> {
+    return this.documentRepository.findOne({
+      where: { id, owner_id: ownerId },
+    });
+  }
+
+  async create(documentData: Partial<Document>): Promise<Document> {
+    const document = this.documentRepository.create(documentData);
+    return this.documentRepository.save(document);
+  }
+
+  async update(id: string, documentData: Partial<Document>): Promise<Document | null> {
+    await this.documentRepository.update(id, documentData);
+    return this.findById(id);
+  }
+
+  async delete(id: string): Promise<boolean> {
+    const result = await this.documentRepository.delete(id);
+    return result.affected > 0;
+  }
 }

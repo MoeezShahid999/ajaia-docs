@@ -29,6 +29,11 @@ export class ApiClient {
       headers,
     });
 
+    // Handle 204 No Content
+    if (response.status === 204) {
+      return undefined as T;
+    }
+
     if (!response.ok) {
       const error: ApiError = await response.json().catch(() => ({
         statusCode: response.status,
@@ -56,6 +61,18 @@ export class ApiClient {
     }
     return this.request<T>(endpoint, {
       method: 'POST',
+      headers,
+      body: data ? JSON.stringify(data) : undefined,
+    });
+  }
+
+  async patch<T>(endpoint: string, data?: any, token?: string): Promise<T> {
+    const headers: HeadersInit = {};
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    return this.request<T>(endpoint, {
+      method: 'PATCH',
       headers,
       body: data ? JSON.stringify(data) : undefined,
     });
