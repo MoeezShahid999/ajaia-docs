@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import toast, { Toaster } from 'react-hot-toast';
 import { sharingApi, DocumentAccessItem } from '@/lib/api/sharing';
 import { ApiError } from '@/lib/api/client';
 
@@ -79,16 +80,24 @@ export default function ShareDialog({ documentId, token, onClose }: ShareDialogP
     try {
       await sharingApi.updateSharePermission(documentId, shareId, newPermission, token);
       await fetchAccessList();
-    } catch (err) {
+      toast.success('Permission updated successfully');
+    } catch (err: any) {
+      const apiError = err as ApiError;
+      const errorMessage = Array.isArray(apiError.message) 
+        ? apiError.message.join(', ') 
+        : apiError.message || 'Failed to update permission';
+      toast.error(errorMessage);
       console.error('Error updating permission:', err);
-      alert('Failed to update permission');
     } finally {
       setUpdatingShareId(null);
     }
   };
 
   const handleRevoke = async (shareId: string, userName: string) => {
-    if (!confirm(`Are you sure you want to revoke access for ${userName}?`)) {
+    // Use a custom confirmation toast
+    const confirmed = window.confirm(`Are you sure you want to revoke access for ${userName}?`);
+    
+    if (!confirmed) {
       return;
     }
     
@@ -97,17 +106,24 @@ export default function ShareDialog({ documentId, token, onClose }: ShareDialogP
     try {
       await sharingApi.revokeAccess(documentId, shareId, token);
       await fetchAccessList();
-    } catch (err) {
+      toast.success(`Access revoked for ${userName}`);
+    } catch (err: any) {
+      const apiError = err as ApiError;
+      const errorMessage = Array.isArray(apiError.message) 
+        ? apiError.message.join(', ') 
+        : apiError.message || 'Failed to revoke access';
+      toast.error(errorMessage);
       console.error('Error revoking access:', err);
-      alert('Failed to revoke access');
     } finally {
       setDeletingShareId(null);
     }
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-      <div className="bg-white dark:bg-zinc-900 rounded-lg max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+    <>
+      <Toaster position="top-right" />
+      <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+        <div className="bg-white dark:bg-zinc-900 rounded-lg max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-zinc-200 dark:border-zinc-800">
           <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">
@@ -252,8 +268,9 @@ export default function ShareDialog({ documentId, token, onClose }: ShareDialogP
               </div>
             )}
           </div>
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }

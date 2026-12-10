@@ -62,7 +62,10 @@ export class SharingRepository {
     permission: Permission;
   }): Promise<DocumentShare> {
     const share = this.shareRepository.create(shareData);
-    return this.shareRepository.save(share);
+    const saved = await this.shareRepository.save(share);
+    
+    // Reload with relations
+    return this.findById(saved.id);
   }
 
   async updatePermission(

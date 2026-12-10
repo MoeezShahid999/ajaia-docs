@@ -77,7 +77,7 @@ export class SharingController {
 
     shares.forEach((share) => {
       accessList.push({
-        id: share.user.id,
+        id: share.id, // Use share ID, not user ID
         name: share.user.name,
         email: share.user.email,
         permission: share.permission,

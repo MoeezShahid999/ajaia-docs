@@ -13,6 +13,10 @@ export class ShareResponseDto {
   updated_at: Date;
 
   static fromEntity(share: DocumentShare): ShareResponseDto {
+    if (!share.user) {
+      throw new Error('DocumentShare entity must include user relation');
+    }
+    
     return {
       id: share.id,
       document_id: share.document_id,
