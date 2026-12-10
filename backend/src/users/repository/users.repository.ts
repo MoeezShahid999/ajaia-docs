@@ -10,11 +10,30 @@ export class UsersRepository {
     private readonly userRepository: Repository<User>,
   ) {}
 
-  // TODO: Implement user data access methods
-  // - findAll()
-  // - findById(id: string)
-  // - findByEmail(email: string)
-  // - create(userData)
-  // - update(id: string, userData)
-  // - delete(id: string)
+  async findAll(): Promise<User[]> {
+    return this.userRepository.find();
+  }
+
+  async findById(id: string): Promise<User | null> {
+    return this.userRepository.findOne({ where: { id } });
+  }
+
+  async findByEmail(email: string): Promise<User | null> {
+    return this.userRepository.findOne({ where: { email } });
+  }
+
+  async create(userData: Partial<User>): Promise<User> {
+    const user = this.userRepository.create(userData);
+    return this.userRepository.save(user);
+  }
+
+  async update(id: string, userData: Partial<User>): Promise<User | null> {
+    await this.userRepository.update(id, userData);
+    return this.findById(id);
+  }
+
+  async delete(id: string): Promise<boolean> {
+    const result = await this.userRepository.delete(id);
+    return result.affected > 0;
+  }
 }
