@@ -1,0 +1,5 @@
+# Response DTOs will be placed here
+# Examples:
+# - document-response.dto.ts
+# - document-list-response.dto.ts
+# - document-with-collaborators.dto.ts

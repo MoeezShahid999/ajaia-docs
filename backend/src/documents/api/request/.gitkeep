@@ -1,0 +1,5 @@
+# Request DTOs will be placed here
+# Examples:
+# - create-document.dto.ts
+# - update-document.dto.ts
+# - update-document-content.dto.ts

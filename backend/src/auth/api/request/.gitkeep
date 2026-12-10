@@ -1,0 +1,5 @@
+# Request DTOs will be placed here
+# Examples:
+# - login.dto.ts
+# - register.dto.ts
+# - refresh-token.dto.ts
