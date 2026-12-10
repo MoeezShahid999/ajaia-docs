@@ -1,10 +1,14 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { DocumentsRepository } from '../repository/documents.repository';
 import { Document } from '../../entities/document.entity';
+import { FileConverterService } from './file-converter.service';
 
 @Injectable()
 export class DocumentsService {
-  constructor(private readonly documentsRepository: DocumentsRepository) {}
+  constructor(
+    private readonly documentsRepository: DocumentsRepository,
+    private readonly fileConverterService: FileConverterService,
+  ) {}
 
   async getUserDocuments(userId: string): Promise<Document[]> {
     return this.documentsRepository.findByOwner(userId);
@@ -96,5 +100,31 @@ export class DocumentsService {
     }
 
     await this.documentsRepository.delete(id);
+  }
+
+  async importDocument(
+    userId: string,
+    file: any,
+  ): Promise<Document> {
+    // Validate the file
+    this.fileConverterService.validateFile(file);
+
+    // Extract title from filename
+    const title = this.fileConverterService.sanitizeFilename(
+      file.originalname,
+    );
+
+    // Convert file content to TipTap JSON
+    const content = await this.fileConverterService.convertToTipTapJSON(
+      file.buffer,
+      file.originalname,
+    );
+
+    // Create the document
+    return this.documentsRepository.create({
+      title,
+      content,
+      owner_id: userId,
+    });
   }
 }

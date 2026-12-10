@@ -38,4 +38,27 @@ export const documentsApi = {
   deleteDocument: (id: string, token: string): Promise<void> => {
     return apiClient.delete<void>(`/documents/${id}`, token);
   },
+
+  importDocument: async (file: File, token: string): Promise<DocumentItem> => {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/documents/import`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+      },
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Import failed' }));
+      throw {
+        message: error.message || 'Import failed',
+        statusCode: response.status,
+      };
+    }
+
+    return response.json();
+  },
 };
