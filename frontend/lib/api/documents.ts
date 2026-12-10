@@ -7,6 +7,7 @@ export interface DocumentItem {
   owner_id: string;
   created_at: string;
   updated_at: string;
+  permission?: 'owner' | 'viewer' | 'editor';
 }
 
 export interface CreateDocumentRequest {

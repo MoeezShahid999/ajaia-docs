@@ -29,6 +29,11 @@ export class CreateDocumentSharesTable1733849800000 implements MigrationInterfac
             isNullable: false,
           },
           {
+            name: 'shared_by_id',
+            type: 'uuid',
+            isNullable: false,
+          },
+          {
             name: 'permission',
             type: 'permission_enum',
             default: "'viewer'",
@@ -67,6 +72,13 @@ export class CreateDocumentSharesTable1733849800000 implements MigrationInterfac
       }),
     );
 
+    // Create unique constraint on document_id and user_id
+    await queryRunner.query(`
+      ALTER TABLE "document_shares" 
+      ADD CONSTRAINT "UQ_document_shares_document_user" 
+      UNIQUE ("document_id", "user_id");
+    `);
+
     // Create foreign key for document_id
     await queryRunner.createForeignKey(
       'document_shares',
@@ -83,6 +95,17 @@ export class CreateDocumentSharesTable1733849800000 implements MigrationInterfac
       'document_shares',
       new TableForeignKey({
         columnNames: ['user_id'],
+        referencedColumnNames: ['id'],
+        referencedTableName: 'users',
+        onDelete: 'CASCADE',
+      }),
+    );
+
+    // Create foreign key for shared_by_id
+    await queryRunner.createForeignKey(
+      'document_shares',
+      new TableForeignKey({
+        columnNames: ['shared_by_id'],
         referencedColumnNames: ['id'],
         referencedTableName: 'users',
         onDelete: 'CASCADE',
@@ -108,6 +131,19 @@ export class CreateDocumentSharesTable1733849800000 implements MigrationInterfac
       await queryRunner.dropForeignKey('document_shares', userForeignKey);
     }
 
+    const sharedByForeignKey = table.foreignKeys.find(
+      (fk) => fk.columnNames.indexOf('shared_by_id') !== -1,
+    );
+    if (sharedByForeignKey) {
+      await queryRunner.dropForeignKey('document_shares', sharedByForeignKey);
+    }
+
+    // Drop unique constraint
+    await queryRunner.query(`
+      ALTER TABLE "document_shares" 
+      DROP CONSTRAINT IF EXISTS "UQ_document_shares_document_user";
+    `);
+
     // Drop indexes
     await queryRunner.dropIndex('document_shares', 'IDX_DOCUMENT_SHARE_DOCUMENT_ID');
     await queryRunner.dropIndex('document_shares', 'IDX_DOCUMENT_SHARE_USER_ID');
@@ -115,7 +151,8 @@ export class CreateDocumentSharesTable1733849800000 implements MigrationInterfac
     // Drop table
     await queryRunner.dropTable('document_shares');
 
-    // Drop enum type
-    await queryRunner.query(`DROP TYPE permission_enum;`);
+    // Drop enum type (check both possible names)
+    await queryRunner.query(`DROP TYPE IF EXISTS document_shares_permission_enum;`);
+    await queryRunner.query(`DROP TYPE IF EXISTS permission_enum;`);
   }
 }

@@ -1,4 +1,4 @@
-import { Entity, Column, PrimaryGeneratedColumn, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn, Index } from 'typeorm';
+import { Entity, Column, PrimaryGeneratedColumn, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn, Index, Unique } from 'typeorm';
 import { Document } from './document.entity';
 import { User } from './user.entity';
 
@@ -8,6 +8,7 @@ export enum Permission {
 }
 
 @Entity('document_shares')
+@Unique(['document_id', 'user_id'])
 export class DocumentShare {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -27,6 +28,13 @@ export class DocumentShare {
   @ManyToOne(() => User, (user) => user.shares, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })
   user: User;
+
+  @Column({ type: 'uuid' })
+  shared_by_id: string;
+
+  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'shared_by_id' })
+  shared_by: User;
 
   @Column({
     type: 'enum',

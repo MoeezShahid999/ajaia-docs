@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/auth-context';
 import { documentsApi, DocumentItem } from '@/lib/api/documents';
 import { ApiError } from '@/lib/api/client';
 import TipTapEditor from './tiptap-editor';
+import ShareDialog from './share-dialog';
 
 interface DocumentEditorPageProps {
   documentId: string;
@@ -26,6 +27,12 @@ export default function DocumentEditorPage({ documentId }: DocumentEditorPagePro
   const [content, setContent] = useState<any>(null);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved');
+  
+  // Permission state
+  const [permission, setPermission] = useState<'owner' | 'viewer' | 'editor'>('owner');
+  
+  // Share dialog state
+  const [showShareDialog, setShowShareDialog] = useState(false);
   
   // Refs for autosave
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -56,13 +63,14 @@ export default function DocumentEditorPage({ documentId }: DocumentEditorPagePro
       setDocument(doc);
       setTitle(doc.title);
       setContent(doc.content);
+      setPermission(doc.permission || 'owner');
       
       // Store initial values for comparison
       lastSavedTitleRef.current = doc.title;
       lastSavedContentRef.current = JSON.stringify(doc.content);
     } catch (err) {
       const apiError = err as ApiError;
-      if (apiError.statusCode === 404) {
+      if (apiError.statusCode === 404 || apiError.statusCode === 403) {
         setError('Document not found or you don\'t have access to it.');
       } else if (apiError.statusCode === 401) {
         setError('Your session has expired. Please log in again.');
@@ -82,6 +90,11 @@ export default function DocumentEditorPage({ documentId }: DocumentEditorPagePro
   const saveDocument = useCallback(async (newTitle: string, newContent: any) => {
     if (!token || isSavingRef.current) return;
 
+    // Viewers cannot save
+    if (permission === 'viewer') {
+      return;
+    }
+
     // Check if anything actually changed
     const contentStr = JSON.stringify(newContent);
     const titleChanged = newTitle !== lastSavedTitleRef.current;
@@ -97,18 +110,25 @@ export default function DocumentEditorPage({ documentId }: DocumentEditorPagePro
     try {
       const updateData: { title?: string; content?: any } = {};
       
-      if (titleChanged) {
+      // Only owner can update title
+      if (titleChanged && permission === 'owner') {
         updateData.title = newTitle;
       }
+      
+      // Owner and editor can update content
       if (contentChanged) {
         updateData.content = newContent;
       }
 
       await documentsApi.updateDocument(documentId, updateData, token);
       
-      // Update last saved values
-      lastSavedTitleRef.current = newTitle;
-      lastSavedContentRef.current = contentStr;
+      // Update last saved values only for fields that were actually updated
+      if (titleChanged && permission === 'owner') {
+        lastSavedTitleRef.current = newTitle;
+      }
+      if (contentChanged) {
+        lastSavedContentRef.current = contentStr;
+      }
       
       setSaveStatus('saved');
     } catch (err) {
@@ -121,13 +141,18 @@ export default function DocumentEditorPage({ documentId }: DocumentEditorPagePro
           logout();
           router.push('/login');
         }, 2000);
+      } else if (apiError.statusCode === 403) {
+        setError('You no longer have permission to edit this document.');
+        setSaveStatus('failed');
+        // Refresh document to get latest state
+        setTimeout(() => fetchDocument(), 2000);
       } else {
         setSaveStatus('failed');
       }
     } finally {
       isSavingRef.current = false;
     }
-  }, [token, documentId, logout, router]);
+  }, [token, documentId, permission, logout, router]);
 
   const scheduleAutoSave = useCallback((newTitle: string, newContent: any) => {
     // Clear existing timeout
@@ -142,17 +167,23 @@ export default function DocumentEditorPage({ documentId }: DocumentEditorPagePro
   }, [saveDocument]);
 
   const handleContentChange = useCallback((newContent: any) => {
+    if (permission === 'viewer') return; // Viewers cannot edit
+    
     setContent(newContent);
     scheduleAutoSave(title, newContent);
-  }, [title, scheduleAutoSave]);
+  }, [title, permission, scheduleAutoSave]);
 
   const handleTitleChange = useCallback((newTitle: string) => {
+    if (permission !== 'owner') return; // Only owner can change title
+    
     setTitle(newTitle);
     scheduleAutoSave(newTitle, content);
-  }, [content, scheduleAutoSave]);
+  }, [content, permission, scheduleAutoSave]);
 
   const handleTitleBlur = () => {
     setIsEditingTitle(false);
+    
+    if (permission !== 'owner') return;
     
     // Validate title
     const trimmedTitle = title.trim();
@@ -189,6 +220,9 @@ export default function DocumentEditorPage({ documentId }: DocumentEditorPagePro
 
   // Show user dropdown menu
   const [showUserMenu, setShowUserMenu] = useState(false);
+
+  const isOwner = permission === 'owner';
+  const canEdit = permission === 'owner' || permission === 'editor';
 
   if (isAuthLoading || isLoading) {
     return (
@@ -266,8 +300,8 @@ export default function DocumentEditorPage({ documentId }: DocumentEditorPagePro
                 </span>
                 <span className="text-zinc-400">/</span>
                 
-                {/* Editable Title */}
-                {isEditingTitle ? (
+                {/* Editable Title - only for owner */}
+                {isEditingTitle && isOwner ? (
                   <input
                     type="text"
                     value={title}
@@ -279,17 +313,42 @@ export default function DocumentEditorPage({ documentId }: DocumentEditorPagePro
                   />
                 ) : (
                   <button
-                    onClick={() => setIsEditingTitle(true)}
-                    className="text-lg font-medium text-zinc-900 dark:text-zinc-100 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-                    title="Click to edit title"
+                    onClick={() => isOwner && setIsEditingTitle(true)}
+                    className={`text-lg font-medium text-zinc-900 dark:text-zinc-100 ${isOwner ? 'hover:text-blue-600 dark:hover:text-blue-400 transition-colors' : 'cursor-default'}`}
+                    title={isOwner ? 'Click to edit title' : undefined}
+                    disabled={!isOwner}
                   >
                     {title}
                   </button>
+                )}
+                
+                {/* Permission Badge */}
+                {!isOwner && (
+                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                    permission === 'editor' 
+                      ? 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300'
+                      : 'bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300'
+                  }`}>
+                    {permission === 'editor' ? 'Editor' : 'Viewer'}
+                  </span>
                 )}
               </div>
             </div>
             
             <div className="flex items-center gap-4">
+              {/* Share Button - only for owner */}
+              {isOwner && token && (
+                <button
+                  onClick={() => setShowShareDialog(true)}
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                  </svg>
+                  Share
+                </button>
+              )}
+              
               {/* Save Status */}
               <div className="flex items-center gap-2 text-sm">
                 {saveStatus === 'saving' && (
@@ -361,8 +420,23 @@ export default function DocumentEditorPage({ documentId }: DocumentEditorPagePro
 
       {/* Main Content */}
       <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {content && <TipTapEditor content={content} onChange={handleContentChange} />}
+        {content && (
+          <TipTapEditor 
+            content={content} 
+            onChange={handleContentChange}
+            editable={canEdit}
+          />
+        )}
       </main>
+
+      {/* Share Dialog */}
+      {showShareDialog && token && (
+        <ShareDialog
+          documentId={documentId}
+          token={token}
+          onClose={() => setShowShareDialog(false)}
+        />
+      )}
     </div>
   );
 }

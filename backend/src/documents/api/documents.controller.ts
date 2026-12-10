@@ -12,6 +12,9 @@ import {
   UseInterceptors,
   UploadedFile,
   BadRequestException,
+  ForbiddenException,
+  Inject,
+  forwardRef,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { DocumentsService } from '../domain/documents.service';
@@ -21,11 +24,16 @@ import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.in
 import { CreateDocumentDto } from './request/create-document.dto';
 import { UpdateDocumentDto } from './request/update-document.dto';
 import { DocumentResponseDto } from './response/document-response.dto';
+import { SharingService } from '../../sharing/domain/sharing.service';
 
 @Controller('documents')
 @UseGuards(JwtAuthGuard)
 export class DocumentsController {
-  constructor(private readonly documentsService: DocumentsService) {}
+  constructor(
+    private readonly documentsService: DocumentsService,
+    @Inject(forwardRef(() => SharingService))
+    private readonly sharingService: SharingService,
+  ) {}
 
   @Get()
   async getUserDocuments(
@@ -48,13 +56,34 @@ export class DocumentsController {
     return DocumentResponseDto.fromEntity(document);
   }
 
+  @Get('shared-with-me')
+  async getSharedWithMeDocuments(
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<any[]> {
+    return this.sharingService.getSharedWithMeDocuments(user.id);
+  }
+
   @Get(':id')
   async getDocumentById(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
-  ): Promise<DocumentResponseDto> {
-    const document = await this.documentsService.getDocumentById(id, user.id);
-    return DocumentResponseDto.fromEntity(document);
+  ): Promise<any> {
+    // Check permission
+    const permission = await this.sharingService.getUserPermissionForDocument(
+      id,
+      user.id,
+    );
+
+    if (!permission) {
+      throw new ForbiddenException('You do not have access to this document');
+    }
+
+    const document = await this.documentsService.getDocumentByIdWithoutAuth(id);
+    
+    return {
+      ...DocumentResponseDto.fromEntity(document),
+      permission,
+    };
   }
 
   @Patch(':id')
@@ -63,12 +92,34 @@ export class DocumentsController {
     @Param('id') id: string,
     @Body() updateDocumentDto: UpdateDocumentDto,
   ): Promise<DocumentResponseDto> {
-    const document = await this.documentsService.updateDocument(
+    // Check permission
+    const permission = await this.sharingService.getUserPermissionForDocument(
       id,
       user.id,
+    );
+
+    if (!permission) {
+      throw new ForbiddenException('You do not have access to this document');
+    }
+
+    // Viewers cannot edit
+    if (permission === 'viewer') {
+      throw new ForbiddenException('You do not have permission to edit this document');
+    }
+
+    // Check if trying to update title
+    if (updateDocumentDto.title !== undefined && permission !== 'owner') {
+      throw new ForbiddenException('Only the document owner can change the title');
+    }
+
+    const document = await this.documentsService.updateDocumentWithPermission(
+      id,
+      user.id,
+      permission === 'owner',
       updateDocumentDto.title,
       updateDocumentDto.content,
     );
+    
     return DocumentResponseDto.fromEntity(document);
   }
 
@@ -78,6 +129,7 @@ export class DocumentsController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
   ): Promise<void> {
+    // Only owner can delete
     await this.documentsService.deleteDocument(id, user.id);
   }
 
